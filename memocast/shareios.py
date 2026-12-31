@@ -1,12 +1,12 @@
-from . import PODCAST_PREFIX
+from .episode_lookup import is_pocketcasts_url
 
 
 def get_share_url_from_ios():
     import appex
 
     url = appex.get_url()
-    okay = str(url).startswith(PODCAST_PREFIX)
+    okay = is_pocketcasts_url(url)
     if not okay:
-        print(f'The URL you are sharing is {url} but we require {PODCAST_PREFIX}')
+        print(f'The URL you are sharing is {url} but we require a Pocket Casts URL')
     result = url if okay else None
     return result

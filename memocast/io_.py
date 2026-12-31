@@ -3,6 +3,8 @@ from .protocols import DeviceType
 
 requests.packages.urllib3.disable_warnings()
 
+REQUEST_TIMEOUT = 15
+
 
 def get_device_and_import_modules() -> DeviceType:
     """import required packages and return type"""
@@ -16,6 +18,7 @@ def get_device_and_import_modules() -> DeviceType:
 
 
 def download_html(url: str) -> str:
-    """Download URL"""
-    r = requests.get(url, verify=False)
-    return r.content.decode()
+    """Download a URL and reject unsuccessful HTTP responses."""
+    response = requests.get(url, verify=False, timeout=REQUEST_TIMEOUT)
+    response.raise_for_status()
+    return response.text

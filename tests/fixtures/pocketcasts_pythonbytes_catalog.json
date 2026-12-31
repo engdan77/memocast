@@ -1,0 +1,24 @@
+{
+  "podcast": {
+    "uuid": "38fe3d80-8823-0134-9073-3327a14bcdba",
+    "episodes": [
+      {
+        "uuid": "27f31cff-e93a-4017-9568-b18c3e3a4ac6",
+        "number": 505,
+        "title": "Introducing DiskCache Oxide",
+        "url": "https://media.example.test/pythonbytes-505.mp3"
+      },
+      {
+        "uuid": "e9431c7d-9013-4f4b-9e04-a3a1dbbf7052",
+        "number": 329,
+        "title": "Historical Python Bytes Episode 329",
+        "url": "https://media.example.test/pythonbytes-329.mp3"
+      },
+      {
+        "number": 0,
+        "title": "Catalog entry without an identity",
+        "url": "https://media.example.test/invalid.mp3"
+      }
+    ]
+  }
+}

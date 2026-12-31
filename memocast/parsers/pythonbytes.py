@@ -32,7 +32,14 @@ class PythonBytesParser(BasePodcastParser):
         if self.episode_number:
             return self.episode_number
         bs = BeautifulSoup(self.podcast_html, 'html.parser')
-        episode_number, title = [_.strip() for _ in bs.find('h1', {'id': 'dialog_title'}).text.strip('#\n ').split(':')]
+        heading = bs.find('h1', {'id': 'dialog_title'})
+        if heading is None:
+            raise ValueError('Unable to find Python Bytes episode title')
+        episode_number, separator, title = heading.get_text(' ', strip=True).strip('#\n ').partition(':')
+        if not separator:
+            raise ValueError('Unable to find Python Bytes episode number')
+        episode_number = episode_number.strip()
+        title = title.strip()
         self.title = f'#{episode_number} {title}'
         return int(episode_number)
 
@@ -41,15 +48,11 @@ class PythonBytesParser(BasePodcastParser):
         urls = []
         for a in bs.find_all('a'):
             url = a.get('href')
-            if url.startswith('/'):
+            description = a.get_text(' ', strip=True)
+            if not self.is_supported_url(url) or not description:
                 continue
             logger.debug(f'Found URL item {a}')
-            try:
-                description = a.text.strip('\n\t ')
-            except AttributeError:
-                logger.debug('Skipping to next ')
-            else:
-                urls.append(protocols.Url(url, description, self))
+            urls.append(protocols.Url(url.strip(), description, self))
         # Removing unnecessary links
         urls = [u for u in urls if not any(u.url.startswith(_) for _ in ('#play-at', '#transcript-section'))]
         return urls

@@ -1,5 +1,6 @@
 from abc import abstractmethod
 from typing import Iterable
+from urllib.parse import urlsplit
 from memocast import protocols
 from ..logging_ import logger
 
@@ -33,6 +34,19 @@ class BasePodcastParser:
 
     def __repr__(self):
         return f'{self.__class__.__name__}'
+
+    @staticmethod
+    def is_supported_url(url: str) -> bool:
+        """Return whether a link can be shown as an episode resource."""
+        if not isinstance(url, str):
+            return False
+        try:
+            parsed_url = urlsplit(url.strip())
+        except ValueError:
+            return False
+        if parsed_url.scheme.lower() in ('http', 'https'):
+            return bool(parsed_url.netloc)
+        return parsed_url.scheme.lower() == 'mailto' and bool(parsed_url.path)
 
     @abstractmethod
     def parse(self) -> Iterable[protocols.Url]:

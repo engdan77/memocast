@@ -1,0 +1,13 @@
+{
+  "podcast": {
+    "uuid": "b6264df0-b4c5-0132-32ce-0b39892d38e0",
+    "episodes": [
+      {
+        "uuid": "648d2a6b-ba67-48f0-9a77-177ef4d84fde",
+        "number": 410,
+        "title": "The Intersection of Tabular Data and Generative AI",
+        "url": "https://media.example.test/talkpython-410.mp3"
+      }
+    ]
+  }
+}

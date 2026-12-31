@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>Seeking Faster Text Processing</title>
+      <link>https://realpython.com/podcasts/rpp/153</link>
+      <guid isPermaLink="false">realpython-feed-guid-153</guid>
+      <enclosure url="https://media.example.test/realpython-153.mp3" type="audio/mpeg" />
+      <description><![CDATA[<p>Show Links:</p><ul><li><a href="https://docs.example.test/realpython">Real Python docs</a></li></ul>]]></description>
+    </item>
+    <item>
+      <title>Sharing Your Python App Across Platforms With BeeWare</title>
+      <link>https://realpython.com/podcasts/rpp/148</link>
+      <guid isPermaLink="false">realpython-feed-guid-148</guid>
+      <enclosure url="https://media.example.test/realpython-148.mp3" type="audio/mpeg" />
+      <description><![CDATA[<p>Show Links:</p><ul><li><a href="https://docs.example.test/beeware">BeeWare docs</a></li></ul>]]></description>
+    </item>
+  </channel>
+</rss>

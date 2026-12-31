@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <item>
+      <title>#505: Introducing DiskCache Oxide</title>
+      <link>https://pythonbytes.fm/505</link>
+      <guid isPermaLink="false">pythonbytes-feed-guid-505</guid>
+      <enclosure url="https://media.example.test/pythonbytes-505.mp3" type="audio/mpeg" />
+      <description><![CDATA[<a href="https://docs.example.test/diskcache">DiskCache project</a>]]></description>
+    </item>
+  </channel>
+</rss>

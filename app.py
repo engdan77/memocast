@@ -3,9 +3,13 @@ from typing import List
 import requests.exceptions
 import memocast as info
 from memocast import io_
+from memocast import episode_lookup
 from memocast import clipboard_
 import memocast.parsers  # This to import all parsers as subclassed (allow those as plugins)
 import memocast.parsers.baseclass
+from memocast.parsers.pythonbytes import PythonBytesParser
+from memocast.parsers.realpython import RealPythonParser
+from memocast.parsers.talkpython import TalkPythonToMeParser
 from memocast.logging_ import logger
 from memocast.shareios import get_share_url_from_ios
 from memocast.ui_ import view_factory
@@ -14,11 +18,21 @@ from memocast.protocols import DeviceType, Url
 
 logger.setLevel("DEBUG")
 
+PARSERS_BY_PODCAST = {
+    'PythonBytes': PythonBytesParser,
+    'RealPython': RealPythonParser,
+    'TalkPython': TalkPythonToMeParser,
+}
+
 
 def process_podcast():
     """Function for parsing the clipboard URL"""
-    html = get_html_source()
-    links = get_links(html)
+    source_url = get_source_url()
+    episode = episode_lookup.resolve_episode_url(source_url)
+    if episode is None:
+        links = get_links(io_.download_html(source_url))
+    else:
+        links = get_links_for_episode(episode)
     parsers_matching = get_duplicate_matched_parsers(links)
     logger.debug(f"Found matching parsers: {parsers_matching}")
     assert (
@@ -58,8 +72,32 @@ def get_links(html: str):
     return links
 
 
-def get_html_source() -> str:
-    """Get the HTML source based on URL from share or clipboard"""
+def get_links_for_episode(episode: episode_lookup.ResolvedEpisode):
+    """Extract links from resolved RSS show notes or the publisher episode page."""
+    parser_type = PARSERS_BY_PODCAST.get(episode.podcast.short_name)
+    if parser_type is None:
+        raise episode_lookup.EpisodeLookupError(
+            f'No parser is registered for {episode.podcast.short_name}'
+        )
+    parser = parser_type('')
+    parser.episode_number = episode.episode_number
+    parser.title = episode.title
+
+    if episode.notes_html:
+        links = parser.get_all_urls_from_podcast_html(episode.notes_html)
+        if links:
+            return links
+    if episode.episode_number is None:
+        raise episode_lookup.EpisodeLookupError(
+            f'No RSS show-note links or episode number for {episode.podcast.short_name}'
+        )
+    source_url = parser.get_linked_url_podcast_source(episode.episode_number)
+    source_html = io_.download_html(source_url)
+    return parser.get_all_urls_from_podcast_html(source_html)
+
+
+def get_source_url() -> str:
+    """Get the Pocket Casts URL from share or clipboard."""
     source_url = None
     try:
         source_url = get_share_url_from_ios()
@@ -69,6 +107,12 @@ def get_html_source() -> str:
         source_url = clipboard_.get_clipboard_instance().get_and_verify()
     else:
         logger.info("Got URL from share in IOS")
+    return source_url
+
+
+def get_html_source() -> str:
+    """Download the HTML for the shared URL."""
+    source_url = get_source_url()
     logger.debug(f"Parsing {source_url}")
     html = io_.download_html(source_url)
     logger.debug(f"Downloaded HTML {len(html)} bytes")
@@ -81,7 +125,7 @@ def main():
     logger.info(f"Identified {device} device")
     try:
         process_podcast()
-    except requests.exceptions.RequestException as e:
+    except (requests.exceptions.RequestException, episode_lookup.EpisodeLookupError) as e:
         logger.error(f"Unable to parse URL: {e.args}")
 
 

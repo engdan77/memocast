@@ -3,6 +3,7 @@ from abc import ABC, abstractmethod
 from .protocols import DeviceType
 from .io_ import get_device_and_import_modules
 from . import PODCAST_PREFIX
+from .episode_lookup import is_pocketcasts_url
 
 
 class BaseClipboard(ABC):
@@ -15,9 +16,11 @@ class BaseClipboard(ABC):
         ...
 
     def get_and_verify(self, prefix_required=PODCAST_PREFIX) -> str:
-        """Get from clipboard and verify it comes from Google podcasts"""
+        """Get a Pocket Casts URL from the clipboard."""
         url = self._get()
-        return url if url.startswith(prefix_required) else None
+        if prefix_required == PODCAST_PREFIX:
+            return url if is_pocketcasts_url(url) else None
+        return url if isinstance(url, str) and url.startswith(prefix_required) else None
 
 
 class IosClipboard(BaseClipboard):

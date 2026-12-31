@@ -16,7 +16,7 @@ Wouldn't it be nice if there was an easier way select which of those you found i
 
 |                                                              |                                                              |
 | ------------------------------------------------------------ | ------------------------------------------------------------ |
-| Once you've listened to your podcast using Google podcaster you click "share" and "Run Pythonista script"<br/>You will then have a MemoCast icon, click this and it will allow you select the links you wish to add to your Reminders app for later use. | ![usage](https://raw.githubusercontent.com/engdan77/project_images/master/pics/usage.gif) |
+| Once you've listened to your podcast using Pocket Casts you click "share" and "Run Pythonista script"<br/>You will then have a MemoCast icon, click this and it will allow you select the links you wish to add to your Reminders app for later use. | ![usage](https://raw.githubusercontent.com/engdan77/project_images/master/pics/usage.gif) |
 
 
 
@@ -119,6 +119,26 @@ To manually test your parser you can also do that using your regular working env
 
 As with good best practice you may consider creating unit tests ([pytest](https://docs.pytest.org/)) within the `tests` folder.
 
+### Run the tests
+
+The default test suite uses local fixtures, so it does not depend on Pocket Casts or podcast publisher pages being reachable:
+
+```bash
+python -m pytest -p no:cacheprovider --tb=short -q
+```
+
+The fixtures exercise representative markup and catalog/RSS responses; they are not snapshots of the current Pocket Casts pages or publisher feeds. Live catalog/RSS checks are separate and opt-in:
+
+```bash
+MEMOCAST_LIVE_TESTS=1 python -m pytest -m live tests/test_live.py
+```
+
+Live checks can fail when a site blocks automated requests or changes its URLs/markup. The downloader uses a finite 15-second timeout and raises the HTTP error before parsing an error page; application-level network errors are reported by the app. TLS certificate verification remains disabled, as before.
+
+For supported shows, the app resolves `pca.st/episode/<uuid>` shares and canonical `pocketcasts.com/podcast/.../<episode-uuid>` links through the public Pocket Casts show catalog. It matches the catalog's audio URL exactly to one RSS enclosure, then requires that RSS item to have one nonempty GUID that is unique in the feed; it never guesses by title or episode number. RSS show-note links are parsed with the existing podcast-specific parser, and the mapped publisher episode page is used when the feed item has no usable links. Other Pocket Casts URLs continue through the legacy HTML plugin path.
+
+Short `pca.st` links are followed only when they redirect to a recognized Pocket Casts episode URL. Catalog, feed, or media URL changes can prevent an exact match, and older shares can disappear from the catalog; in those cases the app reports the lookup failure rather than selecting a different episode. For example, the old Python Bytes #329 share UUID is no longer in its catalog even though an episode numbered 329 is listed under a different UUID, so the app does not substitute by number. Live catalog/feed access is not guaranteed, and Pocket Casts episode-page HTML may still return 403; the resolver does not need to parse that HTML.
+
 ## My development workflow and reflections using Pythonista 👨🏼‍💻
 
 My past experience developing apps for iOS using Python have been that it have added a lot of overhead using framework such as [Kivy](https://kivy.org/) that have involved setting up certain tool chain including XCode and required one to compile such into an [.ipa](https://en.wikipedia.org/wiki/.ipa) file that also required a complex procedure for signing and/or apply other strategy to allow other users to take advantage of your app that often came with a price (at least at that time). But such project were eventually made such as [this](https://github.com/engdan77/otis_app) one.
@@ -143,36 +163,40 @@ For me at least this satisifed my main needs... 🙌
 
 ### High Level Design 🚁
 
-Essentially in sequence the application does ..
+The application works in this sequence:
 
-- Get URL for the Pocket Casts
-- The `BasePodCastParser` sequentially test all parsers
-  - If multiple parsers matching give user a choice to select correct
-- The list of all links (URLs) with descriptions displayed to user for selection
-- Selected links stored to iOS Reminders
+- Get a Pocket Casts URL from the iOS share sheet or clipboard.
+- For supported episode links, match the Pocket Casts episode UUID to its catalog entry and then its RSS item by exact audio enclosure URL and unique GUID.
+- Extract links from RSS show notes, using the publisher episode page when the feed has no usable show-note links; other inputs continue through the legacy parser plugins.
+- If multiple parsers match, ask which to use; then display the links and store selected links in iOS Reminders.
 
 ```mermaid
 flowchart LR
-    subgraph get_url [Get Pockets Casts URL]
+    subgraph get_url [Get Pocket Casts URL]
         direction LR
-        ios_share -.-> get_html_source
-        clipboard -.-> get_html_source
-    end
-    
-    subgraph process [Get podcast homepage and parse]
-        get_html_source --> get_links
-        get_links -- ".try_all()" --> PodCastParser(BasePodCastParser)
-        PodCastParser --Urls--> get_links
-        style PodCastParser fill:#bbf
+        ios_share --> process_url
+        clipboard --> process_url
     end
 
-    subgraph podcast [External]
-        external_podcast_page -.-> PodCastParser
+    subgraph resolve [Supported shared episode]
+        process_url --> catalog[Pocket Casts catalog]
+        catalog --> feed[RSS enclosure and GUID match]
+        feed --> episode_parser[Podcast-specific link extraction]
+    end
 
+    subgraph legacy [Other inputs]
+        process_url --> get_html_source
+        get_html_source --> legacy_parser[Legacy HTML plugin parsers]
+    end
+
+    subgraph publisher [Publisher fallback]
+        episode_parser -->|if notes have no links| publisher_page[Publisher episode page]
+        publisher_page --> episode_parser
     end
 
     subgraph select [Display & Select links]
-        get_links -- Urls --> PythonistaPodView 
+        episode_parser --> PythonistaPodView
+        legacy_parser --> PythonistaPodView
         style PythonistaPodView fill:#bbf    
     end
 

@@ -33,23 +33,30 @@ class TalkPythonToMeParser(BasePodcastParser):
         if self.episode_number:
             return self.episode_number
         bs = BeautifulSoup(self.podcast_html, 'html.parser')
-        episode_number = next((m.group(1) for s in bs.find_all('span') if (m := re.match(r'^E(\d+)', s.text))), None)
-        assert episode_number is not None, "Unable to find episode number"
-        title = bs.find('h1', {'id': 'dialog_title'}).text
-        self.title = f'#{episode_number} {title}'
+        episode_number = next(
+            (
+                match.group(1)
+                for span in bs.find_all('span')
+                if (match := re.match(r'^\s*E(\d+)\b', span.get_text(strip=True)))
+            ),
+            None,
+        )
+        if episode_number is None:
+            raise ValueError('Unable to find Talk Python episode number')
+        heading = bs.find('h1', {'id': 'dialog_title'})
+        title = heading.get_text(' ', strip=True) if heading else ''
+        self.title = f'#{episode_number} {title}'.strip()
         return int(episode_number)
 
     def get_all_urls_from_podcast_html(self, episode_source_html: str):
         urls = []
         raw_urls = {}
         bs = BeautifulSoup(episode_source_html, 'html.parser')
-        all_links = [a for a in (li.find_all('a') for li in bs.find_all('li')) if
-                     not next(iter(a), {'href': '/'}).get('href').startswith('/')]
-        for sub_links in all_links:
-            for sub_link in sub_links:
-                title = sub_link.text
-                url = sub_link.get('href')
-                raw_urls[title] = url
+        for sub_link in bs.select('li a'):
+            title = sub_link.get_text(' ', strip=True)
+            url = sub_link.get('href')
+            if self.is_supported_url(url) and title:
+                raw_urls[title] = url.strip()
         for description, url in raw_urls.items():
             urls.append(protocols.Url(url, description, self))
         return urls

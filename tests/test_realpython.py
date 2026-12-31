@@ -1,60 +1,51 @@
-from collections import namedtuple
+from pathlib import Path
 
 import pytest
-import requests
+
+from memocast import io_
 from memocast.parsers.realpython import RealPythonParser
 
-from memocast.parsers.talkpython import TalkPythonToMeParser
 
-test_case = namedtuple("test_case", "expected_count_links episode_number url")
-
-test_params = (
-    test_case(
-        11,
-        153,
-        "https://pca.st/episode/a363615d-633c-44f4-ad58-abce82862393",
-    ),
-    test_case(
-        16,
-        148,
-        "https://pca.st/episode/43682a9e-a7a8-4021-9da5-0734ab49eb0c",
-    ),
-)
+FIXTURES = Path(__file__).parent / 'fixtures'
 
 
-@pytest.fixture(params=test_params)
-def input_data(request):
-    d = request.param
-    html = requests.get(d.url).content
-    return RealPythonParser(html.decode()), d.episode_number, d.expected_count_links
-
-
-@pytest.fixture
-def linked_url(input_data, episode_number):
-    parser, *_ = input_data
-    return parser.get_linked_url_podcast_source(episode_number)
-
-
-def test_get_podcast_short_name(input_data):
-    parser, *_ = input_data
-    short_name = parser.get_podcast_short_name()
-    assert short_name == "RealPython"
+def read_fixture(name):
+    return (FIXTURES / name).read_text()
 
 
 @pytest.mark.parametrize(
-    "arg",
+    ('episode_fixture', 'expected_episode_number'),
     [
-        pytest.lazy_fixture("input_data"),
+        ('realpython_episode_153.html', 153),
+        ('realpython_episode_148.html', 148),
     ],
 )
-def test_parse(arg):
-    parser, expected_episode_number, expected_count = arg
+def test_episode_parsing(episode_fixture, expected_episode_number, monkeypatch):
+    parser = RealPythonParser(read_fixture(episode_fixture))
+    source_html = read_fixture('realpython_source.html')
+    requested_urls = []
+
+    def download_source(url):
+        requested_urls.append(url)
+        return source_html
+
+    monkeypatch.setattr(io_, 'download_html', download_source)
+
+    assert parser.get_podcast_short_name() == 'RealPython'
+    assert parser.get_current_episode_number() == expected_episode_number
+    assert parser.get_linked_url_podcast_source(expected_episode_number) == (
+        f'https://realpython.com/podcasts/rpp/{expected_episode_number}'
+    )
     links = parser.parse()
-    assert len(links) == expected_count, "Wrong number of URL retrieved"
-    assert all(
-        link.url.startswith(("http", "mailto")) for link in links
-    ), "One of the URL not being valid"
-    assert (
-        parser.get_current_episode_number() == expected_episode_number
-    ), "Wrong episode number"
-    assert parser.base_url == f"https://realpython.com/podcasts/rpp", "Wrong base URL"
+
+    assert requested_urls == [f'https://realpython.com/podcasts/rpp/{expected_episode_number}']
+    assert [(link.url, link.description) for link in links] == [
+        ('https://docs.example.test/real-python', 'Real Python docs'),
+        ('https://github.com/example/project', 'Example project'),
+        ('mailto:hello@example.test', 'Contact'),
+    ]
+
+
+def test_malformed_episode_markup_is_reported():
+    with pytest.raises(ValueError, match='Real Python episode number'):
+        RealPythonParser('<span>not an episode number</span>').get_current_episode_number()

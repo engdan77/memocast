@@ -33,9 +33,19 @@ class RealPythonParser(BasePodcastParser):
         if self.episode_number:
             return self.episode_number
         bs = BeautifulSoup(self.podcast_html, 'html.parser')
-        episode_number = next((m.group(1) for s in bs.find_all('span') if (m := re.match(r'^E(\d+)', s.text))), None)
-        title = bs.find('h1', {'id': 'dialog_title'}).text
-        self.title = f'#{episode_number} {title}'
+        episode_number = next(
+            (
+                match.group(1)
+                for span in bs.find_all('span')
+                if (match := re.match(r'^\s*E(\d+)\b', span.get_text(strip=True)))
+            ),
+            None,
+        )
+        if episode_number is None:
+            raise ValueError('Unable to find Real Python episode number')
+        heading = bs.find('h1', {'id': 'dialog_title'})
+        title = heading.get_text(' ', strip=True) if heading else ''
+        self.title = f'#{episode_number} {title}'.strip()
         return int(episode_number)
 
     def get_episode_number_amongst_all(self, description: str) -> Optional[int]:
@@ -44,18 +54,29 @@ class RealPythonParser(BasePodcastParser):
         episode_number = None
         for e in bs.find_all('a'):
             if description in e.text:
-                _, episode_number = e.text.split(':')[0].split()
-        return int(episode_number)
+                label = e.get_text(' ', strip=True).split(':', 1)[0].split()
+                if len(label) >= 2 and label[1].isdigit():
+                    return int(label[1])
+        raise ValueError(f'Unable to find Real Python episode for {description!r}')
 
     def get_all_urls_from_podcast_html(self, episode_source_html: str):
         bs = BeautifulSoup(episode_source_html, 'html.parser')
         urls = []
-        for subject in ('Show Links:', 'Projects:', 'Additional Links:'):
-            if not bs.find("p", string=subject):
+        subjects = ('Show Links:', 'Projects:', 'Additional Links:')
+        for paragraph in bs.find_all('p'):
+            if paragraph.get_text(' ', strip=True) not in subjects:
                 continue
-            for link in bs.find("p", string=subject).fetchNextSiblings('ul')[0].find_all('a'):
-                logger.debug(f'Found URL item {link}')
-                description = link.text
-                url = link.get('href')
-                urls.append(protocols.Url(url, description, self))
+            for sibling in paragraph.find_next_siblings():
+                if sibling.name in ('p', 'h1', 'h2', 'h3', 'h4'):
+                    break
+                if sibling.name != 'ul':
+                    continue
+                for link in sibling.find_all('a'):
+                    description = link.get_text(' ', strip=True)
+                    url = link.get('href')
+                    if not self.is_supported_url(url) or not description:
+                        continue
+                    logger.debug(f'Found URL item {link}')
+                    urls.append(protocols.Url(url.strip(), description, self))
+                break
         return urls
