@@ -53,7 +53,6 @@ class BasePodView:
 class PythonistaPodView(BasePodView, ui.View):
     tm = 20  # top margin
     vgap = 10  # vertical gap between cells
-    ui = None
 
     def __init__(self, *args, **kwargs):
         ui.View.__init__(self, *args, **kwargs)
@@ -61,7 +60,6 @@ class PythonistaPodView(BasePodView, ui.View):
         self.cells = []
         self.height_cache = self.tm
         self.make_view()
-        self.__class__.ui = self
 
     def make_view(self):
         sv = ui.ScrollView(name='sv')
@@ -87,10 +85,8 @@ class PythonistaPodView(BasePodView, ui.View):
         self.add_urls_to_reminder(enabled_urls)
         self.close()
 
-    @classmethod
-    def exit_app(cls, *args):
-        cls.ui.close()
-        raise SystemExit('Exiting application')
+    def exit_app(self, *args):
+        self.close()
 
     @classmethod
     def show(cls, urls: List[Url]):
@@ -104,10 +100,12 @@ class PythonistaPodView(BasePodView, ui.View):
             podcast_view.add_cell(cell)
 
         save_btn = cls.create_button(callback=partial(cls.get_all_enabled, podcast_view), label='Save')
-        exit_btn = cls.create_button(callback=cls.exit_app, label='Exit')
+        exit_btn = cls.create_button(callback=podcast_view.exit_app, label='Exit')
         podcast_view.add_cell(save_btn)
         podcast_view.add_cell(exit_btn)
         podcast_view.present('fullscreen')
+        podcast_view.wait_modal()
+        _finish_share_extension()
 
     @classmethod
     def create_button(cls, callback: Callable, label: str):
@@ -124,3 +122,12 @@ class PythonistaPodView(BasePodView, ui.View):
     def get_option(self, options: List[str], title: str = '') -> Union[str, None]:
         option_index = console.alert('', title, *options, hide_cancel_button=False)
         return options[option_index - 1]
+
+
+def _finish_share_extension():
+    try:
+        import appex
+    except ImportError:
+        return
+    if appex.is_running_extension():
+        appex.finish()
